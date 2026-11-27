@@ -27,8 +27,11 @@ function openPanel(mode?: string, tabId?: number): void {
 }
 
 async function onClick(): Promise<void> {
-  const res = await api.plugins.invoke<BeginFillResult>('passwords', 'beginFill')
-  if (res?.mode && OPEN_MODES.has(res.mode)) openPanel(res.mode)
+  // 显式传**本窗口**的活动标签:`plugins.invoke` 在主进程里没有窗口上下文,
+  // 不传时插件会退回「聚焦窗口」—— 多窗口下会填到另一个窗口的页面上。
+  const tab = await api.getActiveTab()
+  const res = await api.plugins.invoke<BeginFillResult>('passwords', 'beginFill', tab?.id)
+  if (res?.mode && OPEN_MODES.has(res.mode)) openPanel(res.mode, tab?.id)
 }
 
 onMounted(() => {

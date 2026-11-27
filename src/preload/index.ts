@@ -78,6 +78,11 @@ export interface BrowserAPI {
   deleteLayout: (id: string) => Promise<LayoutPreset[]>
   // 通用顶层浮层(chrome 侧):打开/更新/关闭任意 Overlay 内容
   showOverlay: (content: OverlayContent | null) => Promise<boolean>
+  /**
+   * 只在当前浮层确实是 `id` 时才关(不是就不动)。
+   * 用 `showOverlay(null)` 关自己的下拉会连带关掉别人(插件)的面板 —— 多窗口下必现。
+   */
+  hideOverlay: (id: OverlayContentId) => Promise<boolean>
   // 通用浮层事件(overlay 页面 → chrome / 所属插件)
   onOverlayEvent: (cb: (ev: OverlayEvent) => void) => () => void
   // 主进程 Ctrl+T 新建标签后要求 chrome 聚焦地址栏
@@ -182,6 +187,7 @@ const api: BrowserAPI = {
   applyLayout: (id) => ipcRenderer.invoke('layouts:apply', id),
   deleteLayout: (id) => ipcRenderer.invoke('layouts:delete', id),
   showOverlay: (content) => ipcRenderer.invoke('ui:overlay', content),
+  hideOverlay: (id) => ipcRenderer.invoke('ui:overlay-hide', id),
   onOverlayEvent: (cb) => subscribe('overlay-event', cb),
   onOverlayShow: (cb) => subscribe('overlay:show', cb),
   onFindState: (cb) => subscribe('find:state', cb),

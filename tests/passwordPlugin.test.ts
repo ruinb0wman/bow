@@ -31,7 +31,7 @@ interface Recorded {
   routes: string[]
   events: string[]
   shortcuts: number
-  emits: Array<{ event: string; payload?: unknown }>
+  emits: Array<{ event: string; payload?: unknown; tabId?: number }>
   handlers: Map<string, (...args: unknown[]) => unknown>
   exec: Array<{ tabId: number; code: string }>
 }
@@ -90,6 +90,10 @@ function fakeCtx(
       },
       emit: (event: string, payload?: unknown): void => {
         rec.emits.push({ event, payload })
+      },
+      // 定向事件:记录目标标签(= 该标签所在的窗口),开面板靠它只开一份
+      emitToTabWindow: (tabId: number, event: string, payload?: unknown): void => {
+        rec.emits.push({ event, payload, tabId })
       }
     },
     events: {
@@ -130,8 +134,8 @@ function call<T = unknown>(rec: Recorded, method: string, ...args: unknown[]): T
   return fn(...args) as T
 }
 
-/** 只看「请开面板」这一类广播(state-changed 是噪声) */
-function panelEmits(rec: Recorded): Array<{ event: string; payload?: unknown }> {
+/** 只看「请开面板」这一类定向事件(state-changed 是噪声) */
+function panelEmits(rec: Recorded): Array<{ event: string; payload?: unknown; tabId?: number }> {
   return rec.emits.filter((e) => e.event === 'open-panel')
 }
 
@@ -274,7 +278,7 @@ describe('密码插件', () => {
     const res = (await call(rec, 'beginFill')) as { ok: boolean; mode: string }
     expect(res).toEqual({ ok: false, mode: 'no-form' })
     expect(rec.exec).toHaveLength(1) // 只探测,不填入
-    expect(panelEmits(rec)).toEqual([{ event: 'open-panel', payload: { mode: 'save', tabId: 7 } }])
+    expect(panelEmits(rec)).toEqual([{ event: 'open-panel', payload: { mode: 'save', tabId: 7 }, tabId: 7 }])
   })
 
   it('beginFill:只有一条匹配时直接填入', async () => {
@@ -304,7 +308,7 @@ describe('密码插件', () => {
 
     const res = (await call(rec, 'beginFill')) as { ok: boolean; mode: string }
     expect(res).toEqual({ ok: false, mode: 'locked' })
-    expect(panelEmits(rec)).toEqual([{ event: 'open-panel', payload: { mode: 'unlock' } }])
+    expect(panelEmits(rec)).toEqual([{ event: 'open-panel', payload: { mode: 'unlock' }, tabId: 7 }])
     expect(rec.exec).toHaveLength(0)
   })
 

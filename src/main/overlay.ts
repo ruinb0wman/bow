@@ -84,7 +84,15 @@ export class OverlayManager {
     if (!first) this.send('overlay:show', this.showMessage())
     // modal 弹层需要接管键盘/输入焦点;页内查找条也需要(输入框就在它里面);
     // suggest 则保留 chrome 地址栏焦点。
-    if (content.placement === 'full' || content.id === 'find') this.view!.webContents.focus()
+    // ⚠️ 只在本窗口已聚焦时才抢:后台窗口里的视图拿键盘焦点会把它整个提到前台
+    // (多窗口下表现为「点 A 的按钮跳到 B」)。`getFocusedWindow()` 为 null 时保留旧行为 ——
+    // Wayland 上它可能报不出焦点窗口,那时不该连单窗口的键盘焦点一起丢掉。
+    if (
+      (content.placement === 'full' || content.id === 'find') &&
+      (this.window.isFocused() || BrowserWindow.getFocusedWindow() == null)
+    ) {
+      this.view!.webContents.focus()
+    }
     log('Overlay 显示', content.id)
   }
 

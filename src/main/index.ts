@@ -369,6 +369,12 @@ app.whenReady().then(async () => {
     }
   })
   kernel.setBroadcaster((channel, payload) => windows!.broadcast(channel, payload))
+  // 插件事件的定向通道:只发给「拥有该标签的窗口」的 chrome。
+  // 多窗口下开面板必须走这条 —— 广播会让每个窗口都开一份并互抢焦点。
+  kernel.setTabWindowSender((tabId, channel, payload) => {
+    const hit = windows!.byTabId(tabId)
+    if (hit) sendToChrome(hit.ctx, channel, payload)
+  })
   // 代理状态上报的落地端(终端插件经 `ctx.service.agent.report` 调它)
   kernel.setAgentReporter((report) => agentNotify.report(report))
   kernel.setUiHost({

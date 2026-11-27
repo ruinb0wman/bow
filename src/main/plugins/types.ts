@@ -141,6 +141,13 @@ export interface PluginContext {
     handle(method: string, fn: (...args: any[]) => unknown | Promise<unknown>): void
     /** 向 chrome + overlay 两个页面广播插件事件 */
     emit(event: string, payload?: unknown): void
+    /**
+     * 定向事件:只发给「拥有 `tabId` 的那个窗口」的 chrome。
+     *
+     * 用于「请这个窗口开个面板」这类指令 —— 用 `emit` 广播会让**每个**窗口各开一份,
+     * 而全窗浮层会抢键盘焦点:多窗口下表现为「点 A 的按钮跳到 B」且面板一闪就没。
+     */
+    emitToTabWindow(tabId: number, event: string, payload?: unknown): void
   }
   events: {
     on(name: string, cb: (payload: any) => void): void

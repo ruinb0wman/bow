@@ -344,7 +344,7 @@ async function pushSplitMenu(): Promise<void> {
   splitMenuOpen.value = true
   await api.showOverlay({ id: 'split-menu', placement: 'below-chrome', payload })
   // 下发期间又被关掉:把这次竞态里最后落下的浮层收回去
-  if (seq !== splitMenuSeq) void api.showOverlay(null)
+  if (seq !== splitMenuSeq) void api.hideOverlay('split-menu')
 }
 
 async function toggleSplitMenu(): Promise<void> {
@@ -359,7 +359,7 @@ function closeSplitMenu(): void {
   if (!splitMenuOpen.value) return
   splitMenuOpen.value = false
   splitMenuSeq += 1 // 作废正在进行的 pushSplitMenu
-  void api.showOverlay(null)
+  void api.hideOverlay('split-menu')
 }
 
 function handleSplitMenuEvent(ev: OverlayEvent): void {
@@ -496,7 +496,7 @@ function toPlainRows(rows: SuggestRow[]): SuggestRow[] {
 function pushSuggest(): void {
   const el = addressBarEl.value
   if (!showSuggest.value || suggestions.value.length === 0 || !el) {
-    void api.showOverlay(null)
+    void api.hideOverlay('suggest')
     return
   }
   const rect = el.getBoundingClientRect()
@@ -542,7 +542,7 @@ function hideSuggest(): void {
   suggestSession.value = dismissedSession(suggestSession.value)
   clearSuggestTimer()
   clearSuggestRows()
-  void api.showOverlay(null)
+  void api.hideOverlay('suggest')
 }
 
 /**
@@ -550,8 +550,8 @@ function hideSuggest(): void {
  * 收面板 + 作废在途请求 + 把地址栏的编辑态与 DOM 状态跟事实对齐。
  * 这里不看 DOM blur / `activeElement` —— 它们在这类焦点切换下不可靠。
  *
- * 浮层只在「本来就是我们的面板」时才去关:`showOverlay(null)` 是**无条件**关当前浮层的,
- * 无差别调用会把插件自己的浮层一并关掉。
+ * 浮层只关自己那份:`hideOverlay('suggest')` 在主进程里核对当前浮层 id,
+ * 换成 `showOverlay(null)` 会把插件面板一并关掉(窗口失焦 / 页面获焦都会跑到这里)。
  */
 function loseSuggestFocus(): void {
   const hadPanel = showSuggest.value
@@ -563,7 +563,7 @@ function loseSuggestFocus(): void {
   suggestSession.value = lostFocusSession(suggestSession.value)
   clearSuggestTimer()
   clearSuggestRows()
-  if (hadPanel) void api.showOverlay(null)
+  if (hadPanel) void api.hideOverlay('suggest')
   if (wasEditing) {
     addressInput.value?.blur() // 让 DOM 状态与事实对齐(本来就失焦则是空操作)
     addressEditing.value = false

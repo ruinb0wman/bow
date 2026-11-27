@@ -185,8 +185,13 @@ function createPasswordsPlugin(): PluginMain {
         emitState()
       }
 
-      const openPanel = (payload: Record<string, unknown>): void => {
-        ctx.ipc.emit('open-panel', payload)
+      /**
+       * 请「拥有这个标签的窗口」开面板。
+       * 定向发而不广播:`plugin:event` 每个窗口的 chrome 都在听,广播会让两个窗口各开一份
+       * 全窗浮层、互抢键盘焦点(点 A 的按钮跳到 B,面板又被窗口失焦关掉)。
+       */
+      const openPanel = (tabId: number, payload: Record<string, unknown>): void => {
+        ctx.ipc.emitToTabWindow(tabId, 'open-panel', payload)
       }
 
       const resolveTab = (tabId?: number): TabInfo | null => {
@@ -227,11 +232,11 @@ function createPasswordsPlugin(): PluginMain {
         const origin = originOf(tab.url)
         if (!origin) return { ok: false, mode: 'unsupported' }
         if (!isInitialized(vault())) {
-          openPanel({ mode: 'setup' })
+          openPanel(tab.id, { mode: 'setup' })
           return { ok: false, mode: 'setup' }
         }
         if (key == null) {
-          openPanel({ mode: 'unlock' })
+          openPanel(tab.id, { mode: 'unlock' })
           return { ok: false, mode: 'locked' }
         }
 
@@ -243,7 +248,7 @@ function createPasswordsPlugin(): PluginMain {
           return { ok: false, mode: 'error', error: '探测当前页面失败:' + msg(e) }
         }
         if (!probe.hasPassword && !probe.hasUsername) {
-          openPanel({ mode: 'save', tabId: tab.id })
+          openPanel(tab.id, { mode: 'save', tabId: tab.id })
           return { ok: false, mode: 'no-form' }
         }
 
@@ -251,7 +256,7 @@ function createPasswordsPlugin(): PluginMain {
           entries.filter((e) => entryMatchesOrigin(e.origin, origin, settings().matchSubdomains))
         )
         if (matched.length === 0) {
-          openPanel({ mode: 'save', tabId: tab.id })
+          openPanel(tab.id, { mode: 'save', tabId: tab.id })
           return { ok: false, mode: 'no-match' }
         }
         if (matched.length === 1) {
@@ -275,7 +280,7 @@ function createPasswordsPlugin(): PluginMain {
           if (!res.entryId) return { ok: false, mode: 'cancelled' }
           // 等用户这几十秒里可能触发自动锁定:填之前再确认一次
           if (key == null) {
-            openPanel({ mode: 'unlock' })
+            openPanel(tab.id, { mode: 'unlock' })
             return { ok: false, mode: 'locked' }
           }
           const entry = entries.find((e) => e.id === res.entryId)

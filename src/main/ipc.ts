@@ -3,7 +3,7 @@
 import { clipboard, ipcMain } from 'electron'
 import type { IpcMainInvokeEvent } from 'electron'
 import { defaultNavInputDeps, resolveNavigationWithFiles } from './navInput'
-import type { OverlayContent, OverlayEvent, Settings, TabInfo } from '@shared/types'
+import type { OverlayContent, OverlayContentId, OverlayEvent, Settings, TabInfo } from '@shared/types'
 import { nextLayoutName, nextLayoutPresetId, normalizeLayoutPresets, paneCount, shapeOf } from '@shared/split'
 import type { LayoutPreset, PaneDir } from '@shared/split'
 import type { PluginKernel } from './plugins/kernel'
@@ -256,6 +256,14 @@ export function registerIpc(windows: WindowManager, kernel: PluginKernel): void 
     const ctx = ctxOf(e)
     if (!ctx) return false
     ctx.overlay.show(content)
+    return true
+  })
+  // 关浮层要**带身份**:chrome 收自己的下拉时只能关它自己那份。
+  // `showOverlay(null)` 是无条件关当前浮层的 —— 多窗口下窗口一失焦就会把插件面板误杀。
+  ipcMain.handle('ui:overlay-hide', (e, id: OverlayContentId) => {
+    const ctx = ctxOf(e)
+    if (!ctx || ctx.overlay.currentId !== id) return false
+    ctx.overlay.show(null)
     return true
   })
   // overlay → chrome / 插件:

@@ -92,6 +92,8 @@ export class PluginKernel {
   private hotkeys: HotkeyReg[] = []
   private storageCache = new Map<string, JsonStore<any>>()
   private broadcaster: ((channel: string, payload: unknown) => void) | null = null
+  /** 定向发送:只发给「拥有这个标签的那个窗口」的 chrome(见 `emitPluginEventToTabWindow`) */
+  private tabWindowSender: ((tabId: number, channel: string, payload: unknown) => void) | null = null
   private uiHost: PluginUiHost | null = null
   private tabProvider: () => PluginTabApi = () => EMPTY_TABS
   private tabHost: PluginTabHost | null = null
@@ -131,6 +133,10 @@ export class PluginKernel {
 
   setBroadcaster(fn: (channel: string, payload: unknown) => void): void {
     this.broadcaster = fn
+  }
+
+  setTabWindowSender(fn: (tabId: number, channel: string, payload: unknown) => void): void {
+    this.tabWindowSender = fn
   }
 
   setUiHost(host: PluginUiHost): void {
@@ -437,6 +443,17 @@ export class PluginKernel {
     this.broadcast('plugin:event', { id: pluginId, event, args: payload })
   }
 
+  /**
+   * 定向插件事件:只发给「拥有 `tabId` 的那个窗口」的 chrome。
+   *
+   * 用于「请这个窗口开个面板」这类指令。**别用广播**:每个窗口的 chrome 都订阅 `plugin:event`,
+   * 广播会让所有窗口各开一份面板,而 `full` 浮层会抢键盘焦点 → 窗口互相提到前台、面板互相关掉。
+   * 拿不到该标签所在窗口时静默丢弃(窗口已关 = 没人在等这条事件)。
+   */
+  emitPluginEventToTabWindow(pluginId: string, tabId: number, event: string, payload?: unknown): void {
+    this.tabWindowSender?.(tabId, 'plugin:event', { id: pluginId, event, args: payload })
+  }
+
   get tabs(): PluginTabApi {
     return this.tabProvider()
   }
@@ -480,6 +497,9 @@ class PluginContextImpl implements PluginContext {
     },
     emit: (event: string, payload?: unknown): void => {
       this.kernel.broadcastPluginEvent(this.id, event, payload)
+    },
+    emitToTabWindow: (tabId: number, event: string, payload?: unknown): void => {
+      this.kernel.emitPluginEventToTabWindow(this.id, tabId, event, payload)
     }
   }
 
